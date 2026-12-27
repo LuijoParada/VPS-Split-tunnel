@@ -59,7 +59,7 @@ sequenceDiagram
     participant App as App / Browser
     participant Local as Client sing-box (TUN)
     participant VPS as VPS sing-box (:443)
-    participant Camo as [www.microsoft.com:443](https://www.microsoft.com:443)
+    participant Camo as www.microsoft.com:443
     participant Target as Target Service
 
     App->>Local: DNS query + TCP/UDP packet (matched domain_suffix)
@@ -203,7 +203,7 @@ Both flows generate `./out/config.json` (Windows) and `./out/android.json` (Andr
 
 - **Confirm TLS 1.3 + ALPN h2 on the camouflage domain:**
   ```bash
-  openssl s_client -connect [www.microsoft.com:443](https://www.microsoft.com:443) -servername [www.microsoft.com](https://www.microsoft.com) -alpn h2 -tls1_3 </dev/null 2>/dev/null | grep -i "ALPN protocol"
+  openssl s_client -connect www.microsoft.com:443 -servername www.microsoft.com:443 -alpn h2 -tls1_3 </dev/null 2>/dev/null | grep -i "ALPN protocol"
   ```
 - **Validate JSON syntax and schema (compatible with `sing-box` 1.12+):**
   ```bash
