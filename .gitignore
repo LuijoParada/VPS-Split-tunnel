@@ -1,0 +1,20 @@
+# Live configs and generated credentials (never commit these)
+config.json
+android.json
+server/out/
+out/
+*.key
+*.pem
+*.pub
+
+# Compiled binaries and local artifacts
+client-windows/*.exe
+client-windows/*.ico
+*.log
+*.lnk
+
+# OS and editor metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

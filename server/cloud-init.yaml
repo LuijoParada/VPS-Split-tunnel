@@ -1,0 +1,74 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+
+packages:
+  - curl
+  - jq
+  - openssl
+  - ufw
+  - fail2ban
+  - ca-certificates
+  - unattended-upgrades
+
+ssh_pwauth: false
+
+users:
+  - name: deployer
+    groups: [sudo]
+    shell: /bin/bash
+    lock_passwd: true
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAA_REPLACE_WITH_YOUR_PUBLIC_KEY your-label
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/99-hardening.conf
+    permissions: "0644"
+    content: |
+      Port 2222
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      ChallengeResponseAuthentication no
+      PubkeyAuthentication yes
+      AllowUsers deployer
+      X11Forwarding no
+      MaxAuthTries 3
+
+  - path: /etc/fail2ban/jail.d/sshd.local
+    permissions: "0644"
+    content: |
+      [sshd]
+      enabled = true
+      port = 2222
+      backend = systemd
+      maxretry = 3
+      findtime = 10m
+      bantime = 1h
+
+  - path: /etc/sysctl.d/99-bbr.conf
+    permissions: "0644"
+    content: |
+      net.core.default_qdisc = fq
+      net.ipv4.tcp_congestion_control = bbr
+
+runcmd:
+  - sysctl --system
+  - sshd -t
+  - |
+    if systemctl is-enabled ssh.socket >/dev/null 2>&1; then
+      systemctl disable --now ssh.socket
+      systemctl enable --now ssh.service
+    else
+      systemctl reload ssh || systemctl reload sshd
+    fi
+  - ufw default deny incoming
+  - ufw default allow outgoing
+  - ufw allow 2222/tcp comment 'SSH custom port'
+  - ufw allow 443/tcp comment 'sing-box VLESS Reality'
+  - ufw --force enable
+  - systemctl enable --now fail2ban
+  - mkdir -p /opt/vps-split-tunnel
+  - curl -fsSL https://raw.githubusercontent.com/LuijoParada/vps-split-tunnel/main/server/setup.sh -o /opt/vps-split-tunnel/setup.sh
+  - chmod 0755 /opt/vps-split-tunnel/setup.sh

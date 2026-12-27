@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-validate:
+    name: Lint Shell, YAML & JSON Templates
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install validation tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck yamllint jq
+
+      - name: Lint server/setup.sh
+        run: shellcheck server/setup.sh
+
+      - name: Lint YAML files
+        run: |
+          yamllint -d "{extends: relaxed, rules: {line-length: {max: 160}, document-start: disable}}" \
+            server/cloud-init.yaml \
+            .github/workflows/ci.yml
+
+      - name: Validate JSON example templates
+        run: |
+          for file in server/*.example.json client-windows/*.example.json client-android/*.example.json; do
+            echo "Checking $file"
+            jq empty "$file"
+          done
+
+      - name: Block committed live configs or binaries
+        run: |
+          if git ls-files | grep -Eq '(^|/)(config\.json|android\.json)$|\.exe$'; then
+            echo "Error: live config or compiled executable detected in tracked files."
+            exit 1
+          fi
+
+  build-windows-client:
+    name: Compile Windows Client (C#)
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build VPNControl.cs with csc.exe
+        shell: cmd
+        run: client-windows\build.bat
+
+      - name: Verify executable output
+        shell: cmd
+        run: if not exist "client-windows\VPN-Control.exe" exit /b 1
